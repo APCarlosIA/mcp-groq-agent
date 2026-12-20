@@ -8,8 +8,6 @@ Un **servidor MCP** en Python con cuatro herramientas, un **cliente MCP** y un *
 
 Es un proyecto pequeño pero completo para entender cómo funcionan el [Model Context Protocol](https://modelcontextprotocol.io) y el uso de herramientas por parte de agentes, dando prioridad a la **seguridad** y a la **gestión de errores**.
 
-![MCP Inspector mostrando las herramientas del servidor](docs/img/inspector.png)
-
 ## Qué demuestra
 
 - Cómo se construye un servidor MCP (transporte `stdio`) y cómo un cliente descubre y ejecuta sus herramientas.
@@ -173,7 +171,7 @@ mcp-groq-agent/
 │       ├── hora.py
 │       └── notas.py
 ├── tests/                 # tests con servidor en memoria y LLM simulado
-├── docs/img/              # capturas del README
+├── docs/img/              # cómo generar las capturas
 ├── pyproject.toml         # configuración de ruff y pytest
 ├── requirements.txt       # dependencias de la aplicación (versiones fijadas)
 ├── requirements-dev.txt   # además, pytest y ruff
