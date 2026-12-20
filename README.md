@@ -8,7 +8,48 @@ Un **servidor MCP** en Python con cuatro herramientas, un **cliente MCP** y un *
 
 Es un proyecto pequeño pero completo para entender cómo funcionan el [Model Context Protocol](https://modelcontextprotocol.io) y el uso de herramientas por parte de agentes, dando prioridad a la **seguridad** y a la **gestión de errores**.
 
-![MCP Inspector mostrando las herramientas del servidor](docs/img/inspector.png)
+## Demo
+
+Salida real del cliente, que no usa el LLM ni necesita API key (se omiten los registros del servidor, que van por `stderr`):
+
+```bash
+python -m agente_mcp.cliente
+```
+
+```
+Conectado a herramientas-demo v0.1.0
+4 herramientas disponibles:
+
+  calcular(expresion: string)
+      Calcula una expresión aritmética.
+
+  hora_actual(zona_horaria?: string)
+      Devuelve la fecha y hora actuales en una zona horaria.
+
+  guardar_nota(titulo: string, contenido: string)
+      Guarda una nota de texto nueva.
+
+  listar_notas(titulo?: string)
+      Lista las notas guardadas o lee el contenido de una.
+```
+
+```bash
+python -m agente_mcp.cliente calcular '{"expresion": "48291 * 7731"}'
+```
+
+```
+373337721
+```
+
+Las potencias no están permitidas, y la herramienta lo dice con un error controlado:
+
+```bash
+python -m agente_mcp.cliente calcular '{"expresion": "2 ** 10"}'
+```
+
+```
+Error executing tool calcular: Solo se permiten números y los operadores + - * / con paréntesis.
+```
 
 ## Qué demuestra
 
@@ -173,7 +214,7 @@ mcp-groq-agent/
 │       ├── hora.py
 │       └── notas.py
 ├── tests/                 # tests con servidor en memoria y LLM simulado
-├── docs/img/              # capturas del README
+├── docs/img/              # cómo generar las capturas
 ├── pyproject.toml         # configuración de ruff y pytest
 ├── requirements.txt       # dependencias de la aplicación (versiones fijadas)
 ├── requirements-dev.txt   # además, pytest y ruff
