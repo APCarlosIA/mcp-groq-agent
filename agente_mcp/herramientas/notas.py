@@ -27,6 +27,10 @@ EXTENSION = ".txt"
 _PATRON_TITULO = re.compile(r"[a-z0-9][a-z0-9_-]*")
 
 
+# Cualquier forma de cerrar la etiqueta: mayúsculas, espacios o atributos
+_CIERRE_NOTA = re.compile(r"<\s*/\s*nota\b[^>]*>", re.IGNORECASE)
+
+
 class ErrorNotas(ValueError):
     """Error controlado: su mensaje es seguro de mostrar al LLM."""
 
@@ -140,7 +144,7 @@ def nota_delimitada(directorio: Path, titulo: str) -> str:
 
     Se neutraliza el cierre dentro del texto: si no, la nota podría falsificarlo.
     """
-    texto = leer(directorio, titulo).replace("</nota>", "<\\/nota>")
+    texto = _CIERRE_NOTA.sub("<\\/nota>", leer(directorio, titulo))
     return f'<nota titulo="{_normalizar_titulo(titulo)}">\n{texto}\n</nota>'
 
 
