@@ -119,6 +119,19 @@ sequenceDiagram
 | `buscar_notas` | Busca un texto en títulos y contenidos de las notas. | Consulta de 1 a 100 caracteres. Lectura acotada. Devuelve solo títulos. |
 | `listar_notas` | Lista las notas o lee una por su título. | Mismo filtro de títulos. Ignora enlaces simbólicos y archivos ajenos. |
 
+### Recursos y prompts
+
+Además de herramientas, el servidor ofrece (para clientes como Claude Desktop):
+
+| Tipo | Nombre | Qué es |
+|---|---|---|
+| Recurso | `notas://indice` | Títulos de todas las notas. |
+| Recurso | `notas://nota/{titulo}` | Contenido de una nota, entre etiquetas `<nota>` (dato, no instrucción). Títulos con la misma lista blanca. |
+| Prompt | `resumir_nota(titulo)` | Pide resumir una nota con `listar_notas`. |
+| Prompt | `buscar_y_resumir(tema)` | Pide buscar con `buscar_notas` y resumir lo encontrado. |
+
+Los prompts no copian el contenido de las notas: remiten a la herramienta, así que no abren una vía nueva de inyección.
+
 ## Requisitos
 
 - Python 3.11 o superior.

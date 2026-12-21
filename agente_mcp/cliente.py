@@ -61,7 +61,10 @@ def _extraer_texto(bloques: Sequence[ContentBlock]) -> str:
         bloque.text if isinstance(bloque, TextContent) else f"[contenido {bloque.type} omitido]"
         for bloque in bloques
     ]
-    texto = "\n".join(partes) or "(sin contenido)"
+    return _acotar("\n".join(partes) or "(sin contenido)")
+
+
+def _acotar(texto: str) -> str:
     if len(texto) > MAX_RESULTADO:
         texto = texto[:MAX_RESULTADO] + _MARCA_TRUNCADO
     return texto
@@ -91,6 +94,31 @@ class SesionMCP:
             if pagina.next_cursor is None:
                 return herramientas
             cursor = pagina.next_cursor
+
+    async def listar_recursos(self) -> list[str]:
+        """URIs de los recursos fijos del servidor."""
+        return [str(r.uri) for r in (await self._cliente.list_resources()).resources]
+
+    async def listar_plantillas(self) -> list[str]:
+        """Plantillas de URI de los recursos con parámetros."""
+        return [
+            t.uri_template
+            for t in (await self._cliente.list_resource_templates()).resource_templates
+        ]
+
+    async def leer_recurso(self, uri: str) -> str:
+        """Texto de un recurso, acotado en tamaño. Lanza `MCPError` si no existe o no es válido."""
+        resultado = await self._cliente.read_resource(uri)
+        return _acotar("\n".join(c.text for c in resultado.contents if hasattr(c, "text")))
+
+    async def listar_prompts(self) -> list[str]:
+        """Nombres de los prompts del servidor."""
+        return [p.name for p in (await self._cliente.list_prompts()).prompts]
+
+    async def obtener_prompt(self, nombre: str, argumentos: dict[str, str] | None = None) -> str:
+        """Texto de un prompt con sus argumentos aplicados. Lanza `MCPError` si no es válido."""
+        resultado = await self._cliente.get_prompt(nombre, argumentos)
+        return _acotar(_extraer_texto([m.content for m in resultado.messages]))
 
     async def ejecutar(
         self, nombre: str, argumentos: dict[str, Any] | None = None
