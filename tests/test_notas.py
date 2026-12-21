@@ -122,3 +122,42 @@ def test_leer_archivo_corrupto(directorio):
     (directorio / "rota.txt").write_bytes(b"\xff\xfe\xfa")  # no es UTF-8 válido
     with pytest.raises(ErrorNotas, match="leer"):
         notas.leer(directorio, "rota")
+
+
+def test_por_defecto_usa_notas_en_la_raiz_si_es_un_checkout(tmp_path, monkeypatch):
+    monkeypatch.delenv("NOTAS_DIR", raising=False)
+    (tmp_path / "pyproject.toml").write_text("")
+    monkeypatch.setattr(notas, "_RAIZ", tmp_path)
+    assert notas.directorio_por_defecto() == tmp_path / "notas"
+
+
+def test_por_defecto_usa_el_home_si_esta_instalado(tmp_path, monkeypatch):
+    monkeypatch.delenv("NOTAS_DIR", raising=False)
+    monkeypatch.setattr(notas, "_RAIZ", tmp_path / "site-packages-padre")
+    monkeypatch.setattr(notas.Path, "home", lambda: tmp_path / "home")
+    assert notas.directorio_por_defecto() == tmp_path / "home" / ".mcp-groq-agent" / "notas"
+
+
+def test_leer_rechaza_notas_enormes(directorio):
+    directorio.mkdir()
+    (directorio / "gigante.txt").write_text("x" * (notas.MAX_CONTENIDO + 1))
+    with pytest.raises(ErrorNotas, match="demasiado grande"):
+        notas.leer(directorio, "gigante")
+
+
+def test_buscar_encuentra_por_titulo_y_contenido_sin_distinguir_mayusculas(directorio):
+    notas.guardar(directorio, "lista-compra", "Leche y pan")
+    notas.guardar(directorio, "reunion", "Hablar de la LECHE")
+    notas.guardar(directorio, "otra", "nada que ver")
+    assert notas.buscar(directorio, "leche") == ["lista-compra", "reunion"]
+    assert notas.buscar(directorio, "OTRA") == ["otra"]
+
+
+def test_buscar_sin_coincidencias_o_sin_carpeta_devuelve_lista_vacia(directorio):
+    assert notas.buscar(directorio, "x") == []
+
+
+@pytest.mark.parametrize("consulta", ["", "   ", "x" * (notas.MAX_CONSULTA + 1)])
+def test_buscar_rechaza_consultas_no_validas(directorio, consulta):
+    with pytest.raises(ErrorNotas):
+        notas.buscar(directorio, consulta)

@@ -4,7 +4,7 @@
 ![Licencia MIT](https://img.shields.io/badge/licencia-MIT-green)
 [![CI](https://github.com/APCarlosIA/mcp-groq-agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/APCarlosIA/mcp-groq-agent/actions/workflows/ci.yml)
 
-Un **servidor MCP** en Python con cuatro herramientas, un **cliente MCP** y un **agente** que usa un LLM de [Groq](https://groq.com) (plan gratuito) para decidir cuándo llamarlas.
+Un **servidor MCP** en Python con cinco herramientas, un **cliente MCP** y un **agente** que usa un LLM de [Groq](https://groq.com) (plan gratuito) para decidir cuándo llamarlas.
 
 Es un proyecto pequeño pero completo para entender cómo funcionan el [Model Context Protocol](https://modelcontextprotocol.io) y el uso de herramientas por parte de agentes, dando prioridad a la **seguridad** y a la **gestión de errores**.
 
@@ -18,7 +18,7 @@ python -m agente_mcp.cliente
 
 ```
 Conectado a herramientas-demo v0.1.0
-4 herramientas disponibles:
+5 herramientas disponibles:
 
   calcular(expresion: string)
       Calcula una expresión aritmética.
@@ -31,6 +31,9 @@ Conectado a herramientas-demo v0.1.0
 
   listar_notas(titulo?: string)
       Lista las notas guardadas o lee el contenido de una.
+
+  buscar_notas(consulta: string)
+      Busca un texto en los títulos y contenidos de las notas.
 ```
 
 ```bash
@@ -70,6 +73,7 @@ flowchart LR
     S --> T2[hora_actual]
     S --> T3[guardar_nota]
     S --> T4[listar_notas]
+    S --> T5[buscar_notas]
 ```
 
 El cliente lanza el servidor como subproceso y se comunican por stdin/stdout con mensajes JSON-RPC. El servidor no tiene inteligencia: solo describe y ejecuta herramientas. Quien decide cuál usar es el LLM.
@@ -87,7 +91,7 @@ sequenceDiagram
     U->>A: Cuanto es 48291 * 7731
     A->>C: listar herramientas
     C->>S: tools/list
-    S-->>C: 4 herramientas
+    S-->>C: 5 herramientas
     A->>L: pregunta y herramientas
     L-->>A: pide ejecutar calcular
     A->>C: ejecutar calcular
@@ -112,6 +116,7 @@ sequenceDiagram
 | `calcular` | Evalúa expresiones con `+ - * /` y paréntesis. | Analiza el árbol sintáctico (AST) en lugar de usar `eval()`. Sin potencias. Máximo 200 caracteres. Controla la división por cero y los desbordamientos. |
 | `hora_actual` | Hora actual en una zona horaria IANA (por defecto, UTC). | Solo acepta nombres de la base de datos de zonas (lista blanca). Máximo 64 caracteres. |
 | `guardar_nota` | Guarda una nota de texto nueva. | Título solo con `a-z`, `0-9`, `-` y `_` (máximo 50). Contenido de hasta 2.000 caracteres. Hasta 100 notas. Nunca sobrescribe. Permisos `600`. |
+| `buscar_notas` | Busca un texto en títulos y contenidos de las notas. | Consulta de 1 a 100 caracteres. Lectura acotada. Devuelve solo títulos. |
 | `listar_notas` | Lista las notas o lee una por su título. | Mismo filtro de títulos. Ignora enlaces simbólicos y archivos ajenos. |
 
 ## Requisitos
@@ -180,9 +185,30 @@ La línea `→` indica qué herramienta ha usado el agente. El modelo trata el c
 |---|---|---|
 | `GROQ_API_KEY` | Solo para el agente | Tu clave de Groq. |
 | `GROQ_MODEL` | No | Modelo de Groq. Por defecto, `openai/gpt-oss-120b`, con el que está probado. |
-| `NOTAS_DIR` | No | Carpeta donde se guardan las notas. Por defecto, `notas/` en la raíz del proyecto. |
+| `NOTAS_DIR` | No | Carpeta donde se guardan las notas. Por defecto, `notas/` en la raíz si clonaste el repo, o `~/.mcp-groq-agent/notas` si lo instalaste. |
 
 El agente carga estas variables desde `.env`. El cliente reenvía `NOTAS_DIR` al servidor, y solo esa: el servidor **no** recibe tu API key.
+
+## Usar con clientes MCP
+
+Instala el paquete y apunta tu cliente (Claude Desktop, Cursor...) al servidor:
+
+```bash
+pipx install git+https://github.com/APCarlosIA/mcp-groq-agent.git
+```
+
+```json
+{
+  "mcpServers": {
+    "herramientas-demo": {
+      "command": "mcp-groq-server",
+      "env": { "NOTAS_DIR": "/ruta/absoluta/a/tus/notas" }
+    }
+  }
+}
+```
+
+`NOTAS_DIR` es opcional: sin él, las notas van a `~/.mcp-groq-agent/notas`. El agente con Groq también queda disponible como `mcp-groq-agent`.
 
 ## Seguridad
 

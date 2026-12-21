@@ -1,3 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcp-groq-agent"
+version = "0.1.0"
+description = "Servidor MCP con herramientas seguras, cliente y agente con LLM de Groq"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = [
+    "mcp>=2.3,<3",
+    "groq>=1.7,<2",
+    "python-dotenv>=1.0",
+    "tzdata",
+]
+
+[project.scripts]
+mcp-groq-agent = "agente_mcp.agente:main"
+mcp-groq-server = "agente_mcp.servidor:main"
+
+[tool.setuptools.packages.find]
+include = ["agente_mcp*"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"  # el código usa datetime.UTC, que exige Python 3.11+

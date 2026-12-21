@@ -51,3 +51,14 @@ jobs:
             requirements-dev.txt
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest -q
+  audit:
+    name: Dependencias (pip-audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: pip install pip-audit
+      - run: pip-audit -r requirements.txt

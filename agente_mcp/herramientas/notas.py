@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 MAX_TITULO = 50
 MAX_CONTENIDO = 2_000
 MAX_NOTAS = 100
+MAX_CONSULTA = 100
 EXTENSION = ".txt"
 
 # Debe empezar por letra o número; después, letras minúsculas, números, - o _
@@ -30,13 +31,18 @@ class ErrorNotas(ValueError):
     """Error controlado: su mensaje es seguro de mostrar al LLM."""
 
 
+# este archivo está en <raíz>/agente_mcp/herramientas/notas.py
+_RAIZ = Path(__file__).resolve().parents[2]
+
+
 def directorio_por_defecto() -> Path:
-    """Devuelve la variable NOTAS_DIR si existe o `notas/` en la raíz del proyecto."""
+    """NOTAS_DIR si existe; `notas/` en el checkout; si está instalado, `~/.mcp-groq-agent/notas`."""
     configurado = os.environ.get("NOTAS_DIR")
     if configurado:
         return Path(configurado)
-    # este archivo está en <raíz>/agente_mcp/herramientas/notas.py
-    return Path(__file__).resolve().parents[2] / "notas"
+    if (_RAIZ / "pyproject.toml").is_file():
+        return _RAIZ / "notas"
+    return Path.home() / ".mcp-groq-agent" / "notas"
 
 
 def _normalizar_titulo(titulo: str) -> str:
@@ -119,10 +125,29 @@ def leer(directorio: Path, titulo: str) -> str:
     if ruta.is_symlink() or not ruta.is_file():
         raise ErrorNotas("No existe ninguna nota con ese título.")
     try:
-        return ruta.read_text(encoding="utf-8")
+        with ruta.open(encoding="utf-8") as archivo:
+            texto = archivo.read(MAX_CONTENIDO + 1)  # lectura acotada, sin cargar todo
     except (OSError, UnicodeDecodeError):
         logger.exception("No se pudo leer la nota")
         raise ErrorNotas("No se pudo leer la nota.") from None
+    if len(texto) > MAX_CONTENIDO:
+        raise ErrorNotas("La nota es demasiado grande para leerla.")
+    return texto
+
+
+def buscar(directorio: Path, consulta: str) -> list[str]:
+    """Títulos de las notas cuyo título o contenido contienen la consulta (sin mayúsculas).
+
+    Raises:
+        ErrorNotas: si la consulta está vacía o es demasiado larga.
+    """
+    consulta = consulta.strip().lower()
+    if not consulta or len(consulta) > MAX_CONSULTA:
+        raise ErrorNotas(f"La consulta debe tener de 1 a {MAX_CONSULTA} caracteres.")
+    # shortcut: lectura secuencial; con el tope de 100 notas basta, usar un índice si crece
+    return [
+        t for t in _titulos(directorio) if consulta in t or consulta in leer(directorio, t).lower()
+    ]
 
 
 def registrar(mcp: MCPServer, directorio: Path | None = None) -> None:
@@ -159,10 +184,26 @@ def registrar(mcp: MCPServer, directorio: Path | None = None) -> None:
         logger.debug("listar_notas invocada")
         try:
             if titulo.strip():
-                return leer(carpeta, titulo)
+                # Delimitado como dato; sin neutralizar el cierre, la nota lo falsificaría
+                texto = leer(carpeta, titulo).replace("</nota>", "<\\/nota>")
+                return f'<nota titulo="{_normalizar_titulo(titulo)}">\n{texto}\n</nota>'
             titulos = _titulos(carpeta)
             if not titulos:
                 return "No hay notas guardadas."
             return "\n".join(f"- {t}" for t in titulos)
         except ErrorNotas as e:
             raise ToolError(str(e)) from e
+
+    @mcp.tool()
+    def buscar_notas(consulta: str) -> str:
+        """Busca un texto (sin distinguir mayúsculas) en los títulos y contenidos de las notas.
+
+        Devuelve los títulos de las notas que lo contienen; después se puede leer
+        una con `listar_notas`.
+        """
+        logger.debug("buscar_notas invocada")
+        try:
+            titulos = buscar(carpeta, consulta)
+        except ErrorNotas as e:
+            raise ToolError(str(e)) from e
+        return "\n".join(f"- {t}" for t in titulos) or "No hay coincidencias."

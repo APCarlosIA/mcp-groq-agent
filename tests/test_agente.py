@@ -63,7 +63,7 @@ async def test_responde_sin_herramientas(servidor):
         agente = Agente(sesion, llm, "modelo-falso")
         assert await agente.preguntar("hola") == "Hola"
     peticion = llm.peticiones[0]
-    assert len(peticion["tools"]) == 4
+    assert len(peticion["tools"]) == 5
     assert peticion["messages"][0]["role"] == "system"
     assert peticion["model"] == "modelo-falso"
 
@@ -185,3 +185,32 @@ async def test_llamada_invalida_se_reintenta_con_temperatura_cero(servidor):
         agente = Agente(sesion, llm, "m")
         assert await agente.preguntar("hola") == "Listo"
     assert [p["temperature"] for p in llm.peticiones] == [modulo_agente.TEMPERATURA, 0.0]
+
+
+async def test_historial_se_recorta_tambien_por_tamano(servidor, monkeypatch):
+    monkeypatch.setattr(modulo_agente, "MAX_CARACTERES_HISTORIAL", 300)
+    grande = "x" * 200
+    llm = LLMFalso(*[_respuesta(grande) for _ in range(4)])
+    async with conectar(servidor) as sesion:
+        agente = Agente(sesion, llm, "m")
+        for i in range(4):
+            await agente.preguntar(f"p{i}")
+    historial = agente.historial
+    assert len(historial) < 9  # por mensajes cabrían los 9 (system + 4 turnos)
+    assert historial[1]["role"] == "user"
+    assert historial[-1]["content"] == grande
+
+
+def test_el_cliente_groq_no_apila_reintentos(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "clave-de-prueba")
+    assert modulo_agente._crear_cliente_groq().max_retries == 1
+
+
+async def test_registra_los_tokens_de_entrada_de_cada_peticion(servidor, caplog):
+    respuesta = _respuesta("hola")
+    respuesta.usage = SimpleNamespace(prompt_tokens=123, completion_tokens=7)
+    llm = LLMFalso(respuesta)
+    caplog.set_level("INFO", logger=modulo_agente.logger.name)
+    async with conectar(servidor) as sesion:
+        await Agente(sesion, llm, "m").preguntar("hola")
+    assert "prompt_tokens=123" in caplog.text
