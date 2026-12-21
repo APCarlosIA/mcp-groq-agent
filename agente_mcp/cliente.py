@@ -13,6 +13,7 @@ import sys
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -182,8 +183,30 @@ def _firma(herramienta: Tool) -> str:
     return f"{herramienta.name}({', '.join(parametros)})"
 
 
-async def _ejecutar_cli(herramienta: str | None, argumentos: dict[str, Any]) -> int:
+async def _ejecutar_cli(
+    herramienta: str | None,
+    argumentos: dict[str, Any],
+    *,
+    listar: bool = False,
+    recurso: str | None = None,
+    prompt: str | None = None,
+) -> int:
     async with conectar() as sesion:
+        if listar:
+            for titulo, nombres in (
+                ("Recursos", await sesion.listar_recursos()),
+                ("Plantillas de recursos", await sesion.listar_plantillas()),
+                ("Prompts", await sesion.listar_prompts()),
+            ):
+                print(f"{titulo}:")
+                print("\n".join(f"  {n}" for n in nombres) or "  (ninguno)")
+            return 0
+        if recurso is not None:
+            print(await sesion.leer_recurso(recurso))
+            return 0
+        if prompt is not None:
+            print(await sesion.obtener_prompt(prompt, {k: str(v) for k, v in argumentos.items()}))
+            return 0
         if herramienta is None:
             herramientas = await sesion.listar_herramientas()
             print(f"Conectado a {sesion.descripcion_servidor}")
@@ -204,15 +227,33 @@ def main() -> int:
     parser.add_argument(
         "argumentos", nargs="?", type=_json_objeto, default="{}", help="argumentos en JSON"
     )
+    parser.add_argument("--recursos", action="store_true", help="lista recursos y prompts")
+    parser.add_argument("--recurso", metavar="URI", help="lee un recurso, p. ej. notas://indice")
+    parser.add_argument("--prompt", metavar="NOMBRE", help="muestra un prompt")
+    parser.add_argument(
+        "--argumentos",
+        dest="args_prompt",
+        type=_json_objeto,
+        default={},
+        help="argumentos del prompt en JSON",
+    )
     args = parser.parse_args()
-
     logging.basicConfig(
         level=logging.WARNING,
         stream=sys.stderr,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     try:
-        return anyio.run(_ejecutar_cli, args.herramienta, args.argumentos)
+        return anyio.run(
+            partial(
+                _ejecutar_cli,
+                args.herramienta,
+                args.args_prompt if args.prompt is not None else args.argumentos,
+                listar=args.recursos,
+                recurso=args.recurso,
+                prompt=args.prompt,
+            )
+        )
     except Exception:
         logger.exception("No se pudo completar la operación")
         print("Error: no se pudo comunicar con el servidor MCP (detalles arriba).", file=sys.stderr)

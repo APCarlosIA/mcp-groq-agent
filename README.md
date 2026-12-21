@@ -223,6 +223,23 @@ pipx install git+https://github.com/APCarlosIA/mcp-groq-agent.git
 
 `NOTAS_DIR` es opcional: sin él, las notas van a `~/.mcp-groq-agent/notas`. El agente con Groq también queda disponible como `mcp-groq-agent`.
 
+Otros clientes:
+
+```bash
+# Claude Code
+claude mcp add herramientas-demo -- mcp-groq-server
+```
+
+Cursor y otros editores aceptan el mismo bloque JSON `mcpServers` de arriba (por ejemplo, en `.cursor/mcp.json`).
+
+Para probar el servidor sin LLM ni cliente externo:
+
+```bash
+python -m agente_mcp.cliente --recursos                     # recursos, plantillas y prompts
+python -m agente_mcp.cliente --recurso notas://indice       # leer un recurso
+python -m agente_mcp.cliente --prompt resumir_nota --argumentos '{"titulo": "compra"}'
+```
+
 ## Seguridad
 
 Todo lo que genera un LLM se trata como **entrada no fiable**.
