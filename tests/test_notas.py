@@ -78,6 +78,48 @@ def test_limite_de_notas(directorio, monkeypatch):
         notas.guardar(directorio, "c", "tres")
 
 
+def test_limite_ignora_enlaces_y_ajenos(directorio, monkeypatch):
+    monkeypatch.setattr(notas, "MAX_NOTAS", 2)
+    notas.guardar(directorio, "a", "uno")
+    (directorio / "enlace.txt").symlink_to(directorio / "a.txt")
+    (directorio / "carpeta.txt").mkdir()
+    notas.guardar(directorio, "b", "dos")  # enlace y carpeta no cuentan
+    with pytest.raises(ErrorNotas, match="máximo"):
+        notas.guardar(directorio, "c", "tres")
+
+
+def test_ficheros_ajenos_no_rompen_listar_ni_buscar(directorio):
+    notas.guardar(directorio, "ok", "hola mundo")
+    (directorio / "Lista Compra.txt").write_text("hola")  # nombre que la herramienta no crea
+    assert notas._titulos(directorio) == ["ok"]
+    assert notas.buscar(directorio, "hola") == ["ok"]
+
+
+def test_buscar_omite_notas_ilegibles(directorio, monkeypatch):
+    notas.guardar(directorio, "ok", "hola")
+    (directorio / "grande.txt").write_text("hola " * 1_000)  # nombre válido, supera el tope
+    monkeypatch.setattr(notas, "MAX_CONTENIDO", 100)
+    assert notas.buscar(directorio, "hola") == ["ok"]
+
+
+def test_si_falla_la_escritura_no_queda_nota_vacia(directorio, monkeypatch):
+    def falla(fd, *_a, **_k):
+        os.close(fd)
+        raise OSError("disco lleno")
+
+    directorio.mkdir()
+    monkeypatch.setattr(notas.os, "fdopen", falla)
+    with pytest.raises(OSError, match="disco lleno"):
+        notas._crear_nueva(directorio / "a.txt", "x")
+    assert not (directorio / "a.txt").exists()
+
+
+def test_contenido_no_codificable_no_deja_nota_vacia(directorio):
+    with pytest.raises(ErrorNotas, match="No se pudo guardar"):
+        notas.guardar(directorio, "a", "hola \ud800")  # surrogate suelto: no cabe en UTF-8
+    assert not (directorio / "a.txt").exists()
+
+
 def test_listar_ordenado(directorio):
     notas.guardar(directorio, "b", "dos")
     notas.guardar(directorio, "a", "uno")

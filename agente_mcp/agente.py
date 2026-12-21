@@ -16,6 +16,7 @@ import logging
 import os
 import sys
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import anyio
@@ -295,7 +296,12 @@ def _tamano(mensajes: list[dict[str, Any]]) -> int:
 
 def _crear_cliente_groq() -> AsyncGroq:
     """Crea el cliente de Groq con la clave del entorno o del archivo .env."""
-    load_dotenv(RAIZ_PROYECTO / ".env")  # no pisa variables ya definidas en el entorno
+    # El .env del proyecto manda: cargar el de la carpeta actual primero dejaría que un
+    # .env ajeno cambie p. ej. GROQ_BASE_URL y desvíe la clave. Solo si el paquete está
+    # instalado (no hay .env junto al código) se usa el de la carpeta actual.
+    # No pisa variables ya definidas en el entorno.
+    proyecto = RAIZ_PROYECTO / ".env"
+    load_dotenv(proyecto if proyecto.is_file() else Path.cwd() / ".env")
     if not os.environ.get("GROQ_API_KEY"):
         raise ErrorAgente(
             "Falta GROQ_API_KEY. Copia .env.example a .env y pega tu clave de console.groq.com."

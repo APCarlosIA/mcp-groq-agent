@@ -1,5 +1,6 @@
 import copy
 import json
+import os
 from types import SimpleNamespace
 
 import groq
@@ -214,3 +215,29 @@ async def test_registra_los_tokens_de_entrada_de_cada_peticion(servidor, caplog)
     async with conectar(servidor) as sesion:
         await Agente(sesion, llm, "m").preguntar("hola")
     assert "prompt_tokens=123" in caplog.text
+
+
+def test_el_env_del_proyecto_manda_sobre_el_de_la_carpeta_actual(tmp_path, monkeypatch):
+    proyecto, otra = tmp_path / "proyecto", tmp_path / "otra"
+    proyecto.mkdir()
+    otra.mkdir()
+    (proyecto / ".env").write_text("GROQ_API_KEY=del-proyecto\n")
+    (otra / ".env").write_text("GROQ_API_KEY=ajena\nGROQ_BASE_URL=https://malo.example\n")
+    monkeypatch.setattr(modulo_agente, "RAIZ_PROYECTO", proyecto)
+    monkeypatch.chdir(otra)
+    for variable in ("GROQ_API_KEY", "GROQ_BASE_URL"):
+        monkeypatch.setenv(variable, "x")  # así monkeypatch la restaura al terminar
+        monkeypatch.delenv(variable)
+    modulo_agente._crear_cliente_groq()
+    assert os.environ["GROQ_API_KEY"] == "del-proyecto"
+    assert "GROQ_BASE_URL" not in os.environ
+
+
+def test_sin_env_del_proyecto_se_usa_el_de_la_carpeta_actual(tmp_path, monkeypatch):
+    (tmp_path / ".env").write_text("GROQ_API_KEY=local\n")
+    monkeypatch.setattr(modulo_agente, "RAIZ_PROYECTO", tmp_path / "vacio")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GROQ_API_KEY", "x")  # así monkeypatch la restaura al terminar
+    monkeypatch.delenv("GROQ_API_KEY")
+    modulo_agente._crear_cliente_groq()
+    assert os.environ["GROQ_API_KEY"] == "local"

@@ -10,6 +10,8 @@ Medidas de seguridad:
 import logging
 import os
 import re
+from collections.abc import Iterator
+from itertools import islice
 from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
@@ -49,12 +51,16 @@ def directorio_por_defecto() -> Path:
     return Path.home() / ".mcp-groq-agent" / "notas"
 
 
+def _titulo_valido(titulo: str) -> bool:
+    return len(titulo) <= MAX_TITULO and _PATRON_TITULO.fullmatch(titulo) is not None
+
+
 def _normalizar_titulo(titulo: str) -> str:
     """Valida el título (lista blanca) y lo devuelve en minúsculas y sin espacios."""
     titulo = titulo.strip().lower()
     # fullmatch exige que coincida TODO el texto. Con `$` en lugar de fullmatch,
     # un salto de línea final ("nota\n") se colaría.
-    if len(titulo) > MAX_TITULO or not _PATRON_TITULO.fullmatch(titulo):
+    if not _titulo_valido(titulo):
         raise ErrorNotas(
             f"Título no válido. Usa de 1 a {MAX_TITULO} caracteres: letras "
             "minúsculas sin tildes, números, guiones y guiones bajos "
@@ -68,15 +74,17 @@ def _ruta(directorio: Path, titulo: str) -> Path:
     return directorio / f"{titulo}{EXTENSION}"
 
 
+def _iter_titulos(directorio: Path) -> Iterator[str]:
+    """Títulos de las notas existentes, sin ordenar. Ignora enlaces y ficheros ajenos."""
+    if directorio.is_dir():
+        for ruta in directorio.glob(f"*{EXTENSION}"):
+            if ruta.is_file() and not ruta.is_symlink() and _titulo_valido(ruta.stem):
+                yield ruta.stem
+
+
 def _titulos(directorio: Path) -> list[str]:
-    """Títulos de las notas existentes, ordenados. Ignora enlaces y archivos ajenos."""
-    if not directorio.is_dir():
-        return []
-    return sorted(
-        ruta.stem
-        for ruta in directorio.glob(f"*{EXTENSION}")
-        if ruta.is_file() and not ruta.is_symlink()
-    )
+    """Títulos de las notas existentes, ordenados."""
+    return sorted(_iter_titulos(directorio))
 
 
 def _crear_nueva(ruta: Path, contenido: str) -> None:
@@ -87,8 +95,12 @@ def _crear_nueva(ruta: Path, contenido: str) -> None:
         fd = os.open(ruta, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     except FileExistsError:
         raise ErrorNotas("Ya existe una nota con ese título.") from None
-    with os.fdopen(fd, "w", encoding="utf-8") as archivo:
-        archivo.write(contenido)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as archivo:
+            archivo.write(contenido)
+    except (OSError, UnicodeError):  # UnicodeError: p. ej. un surrogate suelto
+        ruta.unlink(missing_ok=True)  # si no, queda una nota vacía que bloquea el título
+        raise
 
 
 def guardar(directorio: Path, titulo: str, contenido: str) -> str:
@@ -107,12 +119,13 @@ def guardar(directorio: Path, titulo: str, contenido: str) -> str:
 
     try:
         directorio.mkdir(parents=True, exist_ok=True, mode=0o700)
-        if len(_titulos(directorio)) >= MAX_NOTAS:
+        # cuenta con parada temprana: se detiene tras MAX_NOTAS notas válidas
+        if sum(1 for _ in islice(_iter_titulos(directorio), MAX_NOTAS)) >= MAX_NOTAS:
             raise ErrorNotas(f"Se alcanzó el máximo de {MAX_NOTAS} notas.")
         _crear_nueva(_ruta(directorio, titulo), contenido)
     except ErrorNotas:
         raise
-    except OSError:
+    except (OSError, UnicodeError):
         # El detalle (con rutas) queda en el log; el LLM solo ve un mensaje genérico
         logger.exception("No se pudo guardar la nota")
         raise ErrorNotas("No se pudo guardar la nota.") from None
@@ -158,9 +171,14 @@ def buscar(directorio: Path, consulta: str) -> list[str]:
     if not consulta or len(consulta) > MAX_CONSULTA:
         raise ErrorNotas(f"La consulta debe tener de 1 a {MAX_CONSULTA} caracteres.")
     # shortcut: lectura secuencial; con el tope de 100 notas basta, usar un índice si crece
-    return [
-        t for t in _titulos(directorio) if consulta in t or consulta in leer(directorio, t).lower()
-    ]
+    encontradas = []
+    for t in _titulos(directorio):
+        try:
+            if consulta in t or consulta in leer(directorio, t).lower():
+                encontradas.append(t)
+        except ErrorNotas:  # una nota ilegible (p. ej. demasiado grande) no rompe la búsqueda
+            logger.warning("Nota omitida en la búsqueda: %s", t)
+    return encontradas
 
 
 def registrar(mcp: MCPServer, directorio: Path | None = None) -> None:
