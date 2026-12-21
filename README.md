@@ -4,11 +4,15 @@
 ![Licencia MIT](https://img.shields.io/badge/licencia-MIT-green)
 [![CI](https://github.com/APCarlosIA/mcp-groq-agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/APCarlosIA/mcp-groq-agent/actions/workflows/ci.yml)
 
+> **English summary:** a small, security-first MCP (Model Context Protocol) project in Python: a server with 5 tools, 2 resources and 2 prompts, an MCP client, and an agent that uses a Groq LLM through tool calling. All LLM-generated input is treated as untrusted (allow-lists, size limits, controlled errors), and the logic is covered by 100+ network-free tests and CI. The documentation below is in Spanish.
+
 Un **servidor MCP** en Python con cinco herramientas, un **cliente MCP** y un **agente** que usa un LLM de [Groq](https://groq.com) (plan gratuito) para decidir cuándo llamarlas.
 
 Es un proyecto pequeño pero completo para entender cómo funcionan el [Model Context Protocol](https://modelcontextprotocol.io) y el uso de herramientas por parte de agentes, dando prioridad a la **seguridad** y a la **gestión de errores**.
 
 ## Demo
+
+![Salida real del cliente MCP](docs/img/demo.svg)
 
 Salida real del cliente, que no usa el LLM ni necesita API key (se omiten los registros del servidor, que van por `stderr`):
 
