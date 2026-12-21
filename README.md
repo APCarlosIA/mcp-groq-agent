@@ -21,7 +21,7 @@ python -m agente_mcp.cliente
 ```
 
 ```
-Conectado a herramientas-demo v0.1.0
+Conectado a herramientas-demo v0.2.0
 5 herramientas disponibles:
 
   calcular(expresion: string)

@@ -14,7 +14,7 @@ def crear_servidor() -> MCPServer:
     """Construye el servidor y registra todas las herramientas."""
     # El nombre va posicional y el resto por keyword (el orden de parámetros
     # cambió en v2). Sin `version`, el servidor se anunciaría con versión vacía.
-    mcp = MCPServer("herramientas-demo", version="0.1.0")
+    mcp = MCPServer("herramientas-demo", version="0.2.0")
     calculadora.registrar(mcp)
     hora.registrar(mcp)
     notas.registrar(mcp)

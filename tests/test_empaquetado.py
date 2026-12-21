@@ -24,3 +24,9 @@ def test_los_comandos_apuntan_a_funciones_existentes():
     for destino in comandos.values():
         modulo, funcion = destino.split(":")
         assert callable(getattr(importlib.import_module(modulo), funcion))
+
+
+def test_el_servidor_anuncia_la_version_del_paquete():
+    from agente_mcp.servidor import crear_servidor
+
+    assert crear_servidor().version == _proyecto()["version"]
